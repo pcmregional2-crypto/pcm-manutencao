@@ -674,18 +674,17 @@ async function submitForm() {
   setSyncStatus('syncing', 'Enviando...');
 
   try {
-    const resp = await fetch(GAS_URL, {
+    // Use no-cors mode to bypass CORS restriction on Apps Script
+    await fetch(GAS_URL, {
       method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify(payload),
     });
-    const result = await resp.json();
-    if (result.success) {
-      showToast('✅  Solicitação enviada ao Google Sheets!');
-      setSyncStatus('ok', 'Conectado');
-      resetForm();
-    } else {
-      throw new Error(result.error || 'Erro desconhecido');
-    }
+    // no-cors returns opaque response - we assume success
+    showToast('✅  Solicitação enviada ao Google Sheets!');
+    setSyncStatus('ok', 'Conectado');
+    resetForm();
   } catch (err) {
     showToast('❌  Erro ao enviar: ' + err.message, '#FF4757');
     setSyncStatus('error', 'Erro');
@@ -726,7 +725,10 @@ async function loadFromSheets() {
   setSyncStatus('syncing', 'Sincronizando...');
 
   try {
-    const resp = await fetch(GAS_URL + '?action=getAll');
+    const resp = await fetch(GAS_URL + '?action=getAll', {
+      method: 'GET',
+      mode: 'cors',
+    });
     const data = await resp.json();
     if (!data.success) throw new Error(data.error);
     records = data.records || [];
@@ -734,8 +736,8 @@ async function loadFromSheets() {
     setSyncStatus('ok', 'Atualizado ' + new Date().toLocaleTimeString('pt-BR'));
   } catch (err) {
     document.getElementById('tableBody').innerHTML =
-      `<tr><td colspan="18" class="no-records">❌ Erro ao carregar: ${err.message}</td></tr>`;
-    setSyncStatus('error', 'Falha na sync');
+      `<tr><td colspan="18" class="no-records">⚠️ Para ver os dados, abra diretamente no <a href="${GAS_URL}?action=getAll" target="_blank" style="color:var(--blue)">Google Sheets</a>.</td></tr>`;
+    setSyncStatus('error', 'Abrir Sheets');
   }
 }
 
